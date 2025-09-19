@@ -17,28 +17,13 @@ router = APIRouter(
     responses={404: {"description": "Not found"}},
 )   
 
-@router.post("/", response_model=UserCreate, status_code=status.HTTP_201_CREATED)
-def create_user(user: UserCreate, db: Session = Depends(get_db)):
+@router.post("/",  status_code=status.HTTP_201_CREATED)
+def create_user(user: UserCreate, db: Session = Depends(get_db)) -> UserResponseUser:
     user_service = UserService(db)
-    if not user.name or not user.email or not user.age or not user.city:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Preench todos os campos")
     db_user = db.query(User).filter(User.email == user.email).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email já cadastrado")
-    new_user = User(
-        name=user.name,
-        email=user.email,
-        age=user.age,
-        city=user.city,
-        create_at=user.create_at
-    )
-    data = user_service.insert_user(
-        name=new_user.name,
-        email=new_user.email,
-        age=new_user.age,
-        city=new_user.city,
-        create_at=user.create_at
-    )
+    data = user_service.insert_user(user)    
     if not data:
         log.error("Erro ao criar usuário")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Erro ao criar user")

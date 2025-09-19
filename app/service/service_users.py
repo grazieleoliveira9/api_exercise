@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from sqlalchemy import select, func
 from app.core.log import log
-from app.schemas.user import UserRequest, UserResponseUser, UserResponse
+from app.schemas.user import UserRequest, UserResponseUser, UserResponse, UserCreate
 from pydantic import BaseModel
 from typing import Dict, Any
 from datetime import datetime
@@ -17,13 +17,22 @@ class UserService:
     def __init__(self, db: Session):
         self.db = db
 
-    def insert_user(self, name:str, email:str, age:int, city:str) -> User:
+    def insert_user(self, data:UserCreate) -> UserResponse:
         try:
-            new_user = User(name=name, email=email, age=age, city=city)
-            self.db.add(new_user)
+            row = User(
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow(),
+                name=data.name,
+                email=data.email,
+                age=data.age,
+                city=data.city,
+                is_deleted=False,
+                delete_by=None
+            )
+            self.db.add(row)
             self.db.commit()
-            self.db.refresh(new_user)
-            return new_user
+            self.db.refresh(row)
+            return row
         except SQLAlchemyError as e:
             self.db.rollback()
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

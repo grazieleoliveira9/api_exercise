@@ -40,3 +40,4 @@ updated_at
 2025-09-19 09:51:31 - app.core.log - INFO - Users com ID 3 atualizado com sucesso.
 2025-09-19 09:51:31 - app.core.log - INFO - Atualização realizada com sucesso para o ID: 3
 2025-09-19 09:55:57 - app.core.log - ERROR - Erro ao deletar Users com ID 2: 400: Registro já foi deletado
+2025-09-19 10:55:42 - app.core.log - INFO - Usuário paula criado com sucesso

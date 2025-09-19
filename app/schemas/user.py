@@ -8,16 +8,16 @@ class UserBase(BaseModel):
     email: Optional[str] = None
     age: Optional[int] = None
     city: Optional[str] = None
-    created_at: str
-    updated_at: str
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
     is_deleted: Optional[bool] = False
     delete_by: Optional[str] = None
 
 class UserCreate(BaseModel):
-    name: str
-    email: str
-    age: int
-    city: str
+    name: Optional[str] = None
+    email: Optional[str] = None
+    age: Optional[int] = None
+    city: Optional[str] = None
 
 
 class UserUpdate(UserBase):
