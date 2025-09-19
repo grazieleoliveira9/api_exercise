@@ -2,14 +2,22 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from core.config import DATABASE_URL
+import os
+from dotenv import load_dotenv
 
+load_dotenv()
 
-create_engine=create_engine(DATABASE_URL)
+url = os.environ.get("DATABASE_URL")
+
+if url is None: 
+    raise ValueError("DATABASE_URL environment variable is not set. Please set it in your .env " \
+    "file or environment variables.")
+
+engine=create_engine(url)
 
 SessionLocal = sessionmaker(autocommit=False, 
                             autoflush=False, 
-                            bind=create_engine)
+                            bind=engine)
 Base = declarative_base()
 
 def get_db():

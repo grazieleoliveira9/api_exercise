@@ -4,9 +4,11 @@ from app.db.database import get_db
 from app.service.service_users import UserService
 from app.models.user import User
 from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserBase, UserResponseUser, UserRequest
-from core.log import log
-from core.tools import paginator
+from app.core.log import log
+from app.core.tools import paginator
 from app.models.pagination import Pagination
+from app.schemas.table_filters import TableFilterSchema
+from app.core.auth import TokenData
 
 
 router = APIRouter(
@@ -73,32 +75,54 @@ def get_all(
     return pagination
 
 
-@router.patch("/api/v1{user_id}", response_model= UserResponseUser, status_code=status.HTTP_200_OK )
-def update_users(users_id: int, users: UserRequest, db: Session = Depends(get_db)):
-    user_service = UserService(db)
-    id = user_service.get_by_id(users_id)
-    if not id:
-        log.error(f"ID {users_id} não encontrado para atualização.")
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="ID não encontrado"
-        )
-    if id:
-        log.info(f"ID {users_id} encontrado para atualização.")
-        data = user_service.update(users_id, users)
-        if not data:
+@router.patch("/api/v1{user_id}", 
+              response_model= UserResponseUser, 
+              status_code=status.HTTP_200_OK 
+               )
+def update_users(users_id: int, 
+                 users: UserRequest, 
+                 db: Session = Depends(get_db)):
+    try:
+        user_service = UserService(db)
+        id = user_service.update(users_id, users)
+        if not id:
+            log.error(f"ID {users_id} não encontrado para atualização.")
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="ID não encontrado"
             )
-        else:
-            log.info(f"Atualização realizada com sucesso para o ID: {users_id}")
+        
+        if id:
+            log.info(f"ID {users_id} encontrado para atualização.")
+            data = user_service.update(users_id, users)
+            if not data:
+                raise HTTPException(
+                    status_code=404,
+                    detail="ID não encontrado"
+                )
+            else:
+                log.info(f"Atualização realizada com sucesso para o ID: {users_id}")
+
+    except Exception as e:
+        log.error(f"Erro ao atualizar Users com ID {users_id}: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao atualizar Users com ID {users_id}: {str(e)}"
+        )
         
     return data
 
 @router.put("/api/v1/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_users(user_id: int, db: Session = Depends(get_db)):
+def delete_users(user_id: int,
+                  db: Session = Depends(get_db)):
+                #   current_user: User = Depends(TokenData.get_current_user)):
     try:
+        # if not current_user:
+        #     raise HTTPException(
+        #         status_code=status.HTTP_401_UNAUTHORIZED,
+        #         detail="Usuário não autenticado"
+        #     )
+        
         user_service = UserService(db)
         data = user_service.delete(user_id)
         if not data:
@@ -119,3 +143,20 @@ def delete_users(user_id: int, db: Session = Depends(get_db)):
         )
 
 
+@router.post("/api/v1/filter", response_model=Pagination)
+def filter_users(db: Session = Depends(get_db), 
+                 filter: TableFilterSchema = Depends(),
+                 page: int | None = Query(1, description="Número da página"),
+                page_size: int | None = Query(10, description="Número de itens por página"),
+):
+    user_service = UserService(db)
+    results = user_service.all_executions(filter, page_size, page)
+
+    pagination = paginator(
+        items=results["data"],
+        page=page,
+        page_size=page_size,
+        total=results["total_count"]
+    )
+
+    return pagination

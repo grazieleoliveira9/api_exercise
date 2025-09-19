@@ -4,11 +4,14 @@ from app.db.database import get_db
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from sqlalchemy import select, func
-from core.log import log
-from app.schemas.user import UserRequest, UserResponseUser
+from app.core.log import log
+from app.schemas.user import UserRequest, UserResponseUser, UserResponse
 from pydantic import BaseModel
 from typing import Dict, Any
 from datetime import datetime
+from app.schemas.table_filters import TableFilterSchema
+from sqlalchemy import and_
+
 
 class UserService:
     def __init__(self, db: Session):
@@ -58,12 +61,14 @@ class UserService:
 
             
             users_data = [
-                UserResponseUser.model_validate({
+                UserResponse.model_validate({
                     'id': user.id,
                     'name': user.name,
                     'email': user.email,
                     'age': user.age,
-                    'city': user.city
+                    'city': user.city,
+                    'created_at': user.created_at,
+                    'updated_at': user.updated_at
                 }) 
                 for user in results.all()
             ]
@@ -100,11 +105,10 @@ class UserService:
                 existing_user.age = user.age
             if user.city is not None:
                 existing_user.city = user.city
-            if user.updated_at is not None:
-                existing_user.updated_at = datetime.now()
 
             self.db.commit()
             self.db.refresh(existing_user)
+
             log.info(f"Users com ID {user_id} atualizado com sucesso.")
             return UserResponseUser.model_validate(existing_user.__dict__)
         except SQLAlchemyError as e:
@@ -130,6 +134,10 @@ class UserService:
             
             if hasattr(users, 'is_deleted'):
                 users.is_deleted = True
+
+            if hasattr(users, 'delete_by'):
+                users.delete_by = "admin" 
+                
                 self.db.commit()
                 self.db.refresh(users)
                 return {"Registro deletado com sucesso"}
@@ -144,6 +152,48 @@ class UserService:
                 )
 
     
+    def all_executions(self, filter:TableFilterSchema, page_size:int, page:int):
+
+        try:
+            filter_list = []
+            for key, value in filter.__dict__.items():
+                if value:
+                    if key == 'name':
+                        filter_list.append(User.name == value)
+                    if key == 'created_at':
+                        filter_list.append(func.date(User.created_at) == value)
+                    if key == 'city':
+                        filter_list.append(User.city == value)
+            query = select(User).where(and_(*filter_list))
+            offset = (page - 1) * page_size
+            query = query.limit(page_size).offset(offset)
+            results = self.db.scalars(query)
+            count_query = select(func.count()).select_from(User).where(*filter_list)
+            total_count = self.db.scalar(count_query)
+            return {
+                'data': [UserResponseUser.model_validate({
+                    'id': user.id,
+                    'name': user.name,
+                    'email': user.email,
+                    'age': user.age,
+                    'city': user.city
+                }) for user in results.all()],
+                'total_count': total_count
+            }
+        except SQLAlchemyError as e:
+            log.error(f"Erro ao processar ALL : {str(e)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao processar ALL : {str(e)}"
+            )
+        except Exception as e:
+            log.error(f"Erro ao processar ALL : {str(e)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao processar ALL : {str(e)}"
+            )
+       
+                    
 
 
     
